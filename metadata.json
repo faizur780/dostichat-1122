@@ -1,0 +1,6 @@
+{
+  "name": "BaatCheet",
+  "description": "Real-time chatting website with mobile number friend search, private messaging, voice notes, photos, videos, and group chats.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
