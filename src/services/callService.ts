@@ -184,3 +184,68 @@ export function subscribeRemoteCandidates(
     },
   );
 }
+
+export function subscribeCallHistory(
+  userId: string,
+  onUpdate: (calls: CallSession[]) => void,
+): Unsubscribe {
+  const outgoingMap = new Map<string, CallSession>();
+  const incomingMap = new Map<string, CallSession>();
+
+  const emitMerged = () => {
+    const merged = new Map<string, CallSession>();
+    for (const [id, c] of outgoingMap) merged.set(id, c);
+    for (const [id, c] of incomingMap) merged.set(id, c);
+    const list = Array.from(merged.values()).sort((a, b) => {
+      const ta = a.createdAt?.toMillis() ?? 0;
+      const tb = b.createdAt?.toMillis() ?? 0;
+      return tb - ta;
+    });
+    onUpdate(list);
+  };
+
+  const outgoingQuery = query(
+    collection(db, 'calls'),
+    where('callerId', '==', userId),
+    limit(30),
+  );
+  const incomingQuery = query(
+    collection(db, 'calls'),
+    where('calleeId', '==', userId),
+    limit(30),
+  );
+
+  const unsubOut = onSnapshot(
+    outgoingQuery,
+    (snap) => {
+      outgoingMap.clear();
+      for (const d of snap.docs) {
+        outgoingMap.set(d.id, d.data() as CallSession);
+      }
+      emitMerged();
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, 'calls');
+    },
+  );
+
+  const unsubIn = onSnapshot(
+    incomingQuery,
+    (snap) => {
+      incomingMap.clear();
+      for (const d of snap.docs) {
+        incomingMap.set(d.id, d.data() as CallSession);
+      }
+      emitMerged();
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, 'calls');
+    },
+  );
+
+  return () => {
+    unsubOut();
+    unsubIn();
+  };
+}
+

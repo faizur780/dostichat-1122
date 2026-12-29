@@ -76,7 +76,7 @@
         "avatarUrl": { "type": "string", "maxLength": 250000 },
         "peerUid": { "type": "string", "maxLength": 128 },
         "lastMessageText": { "type": "string", "maxLength": 200 },
-        "lastMessageType": { "type": "string", "enum": ["text", "image", "video", "voice", "document", "system"] },
+        "lastMessageType": { "type": "string", "enum": ["text", "image", "video", "voice", "audio", "document", "sticker", "gif", "poll", "event", "system"] },
         "lastMessageSenderId": { "type": "string", "maxLength": 128 },
         "lastMessageAt": { "type": "string", "format": "date-time" },
         "unreadCount": { "type": "number" },
@@ -97,7 +97,7 @@
         "avatarUrl": { "type": "string", "maxLength": 250000 },
         "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "lastMessageText": { "type": "string", "maxLength": 200 },
-        "lastMessageType": { "type": "string", "enum": ["text", "image", "video", "voice", "document", "system"] },
+        "lastMessageType": { "type": "string", "enum": ["text", "image", "video", "voice", "audio", "document", "sticker", "gif", "poll", "event", "system"] },
         "lastMessageSenderId": { "type": "string", "maxLength": 128 },
         "lastMessageAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -129,7 +129,7 @@
         "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "senderName": { "type": "string", "minLength": 1, "maxLength": 60 },
         "senderPhoto": { "type": "string", "maxLength": 250000 },
-        "type": { "type": "string", "enum": ["text", "image", "video", "voice", "document", "system"] },
+        "type": { "type": "string", "enum": ["text", "image", "video", "voice", "audio", "document", "sticker", "gif", "poll", "event", "system"] },
         "text": { "type": "string", "maxLength": 4000 },
         "mediaUrl": { "type": "string", "maxLength": 600000 },
         "mediaName": { "type": "string", "maxLength": 160 },
@@ -176,6 +176,90 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "senderId", "role", "candidateStr", "sdpMid", "sdpMLineIndex", "createdAt"]
+    },
+    "AiMessage": {
+      "title": "AiMessage",
+      "description": "Private owner-only message history item between a user and Dosti AI.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "text": { "type": "string", "maxLength": 8000 },
+        "attachmentName": { "type": "string", "maxLength": 160 },
+        "attachmentType": { "type": "string", "enum": ["", "image", "document"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "role", "text", "attachmentName", "attachmentType", "createdAt"]
+    },
+    "StatusUpdate": {
+      "title": "StatusUpdate",
+      "description": "24-hour WhatsApp-style text, photo, or video status update posted by a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorPhoto": { "type": "string", "maxLength": 250000 },
+        "type": { "type": "string", "enum": ["text", "image", "video"] },
+        "text": { "type": "string", "maxLength": 500 },
+        "mediaUrl": { "type": "string", "maxLength": 600000 },
+        "bgColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "authorId", "authorName", "authorPhoto", "type", "text", "mediaUrl", "bgColor", "createdAt", "expiresAt"]
+    },
+    "StatusView": {
+      "title": "StatusView",
+      "description": "Viewer receipt recorded when a friend watches a status update.",
+      "type": "object",
+      "properties": {
+        "viewerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "viewerName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "viewerPhoto": { "type": "string", "maxLength": 250000 },
+        "viewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["viewerUid", "viewerName", "viewerPhoto", "viewedAt"]
+    },
+    "MessageResponse": {
+      "title": "MessageResponse",
+      "description": "Per-member live vote or RSVP stored under a poll or event message.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "photoURL": { "type": "string", "maxLength": 250000 },
+        "kind": { "type": "string", "enum": ["poll_vote", "event_rsvp"] },
+        "choice": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "photoURL", "kind", "choice", "updatedAt"]
+    },
+    "QuickReply": {
+      "title": "QuickReply",
+      "description": "Owner-only reusable message shortcut template in DostiChat Tools.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shortcut": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "shortcut", "text", "createdAt", "updatedAt"]
+    },
+    "ToolSettings": {
+      "title": "ToolSettings",
+      "description": "Owner-only Greeting and Away message template settings.",
+      "type": "object",
+      "properties": {
+        "greetingEnabled": { "type": "boolean" },
+        "greetingText": { "type": "string", "maxLength": 400 },
+        "awayEnabled": { "type": "boolean" },
+        "awayText": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["greetingEnabled", "greetingText", "awayEnabled", "awayText", "updatedAt"]
     }
   },
   "firestore": {
@@ -190,6 +274,26 @@
     "/users/{userId}/inbox/{conversationId}": {
       "schema": { "$ref": "#/entities/InboxItem" },
       "description": "Per-user inbox list of active private and group conversations."
+    },
+    "/users/{userId}/aiMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/AiMessage" },
+      "description": "Owner-only private conversation history with Dosti AI assistant."
+    },
+    "/users/{userId}/statuses/{statusId}": {
+      "schema": { "$ref": "#/entities/StatusUpdate" },
+      "description": "24-hour status updates visible to the owner and friends saved in the owner's contacts."
+    },
+    "/users/{userId}/statuses/{statusId}/views/{viewerUid}": {
+      "schema": { "$ref": "#/entities/StatusView" },
+      "description": "View receipts for a status update."
+    },
+    "/users/{userId}/quickReplies/{replyId}": {
+      "schema": { "$ref": "#/entities/QuickReply" },
+      "description": "Owner-only reusable quick reply message shortcuts."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ToolSettings" },
+      "description": "Owner-only messaging tool templates such as Greeting and Away messages."
     },
     "/publicProfiles/{userId}": {
       "schema": { "$ref": "#/entities/PublicProfile" },
@@ -210,6 +314,10 @@
     "/conversations/{conversationId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/Message" },
       "description": "Real-time messages belonging to a conversation."
+    },
+    "/conversations/{conversationId}/messages/{messageId}/responses/{responderUid}": {
+      "schema": { "$ref": "#/entities/MessageResponse" },
+      "description": "Per-member poll votes and event RSVPs for interactive chat messages."
     },
     "/calls/{callId}": {
       "schema": { "$ref": "#/entities/Call" },

@@ -9,6 +9,8 @@ import {
 } from 'firebase/firestore';
 import {
   ArrowLeft,
+  BarChart3,
+  Calendar,
   Check,
   Download,
   FileText,
@@ -18,6 +20,7 @@ import {
   Loader2,
   Mic,
   MoreVertical,
+  Music,
   Paperclip,
   Pencil,
   Phone,
@@ -29,6 +32,7 @@ import {
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { formatFileSize, uploadChatMedia } from '../lib/media';
+import type { GifItem, StickerItem } from '../lib/stickers';
 import { formatTimeShort, LIMITS, makeRandomId } from '../lib/validation';
 import {
   editTextMessage,
@@ -41,7 +45,9 @@ import type {
   Contact,
   Conversation,
   ConversationMember,
+  EventPayload,
   InboxItem,
+  PollPayload,
   PublicProfile,
   UserPrivate,
 } from '../types/chat';
@@ -49,6 +55,14 @@ import { AudioBubble } from './AudioBubble';
 import { Avatar } from './Avatar';
 import { ConversationInfoDrawer } from './ConversationInfoDrawer';
 import { EmojiPicker } from './EmojiPicker';
+import { EventCreatorModal, PollCreatorModal } from './PollEventModals';
+import {
+  EventBubble,
+  GifBubble,
+  LinkifiedText,
+  PollBubble,
+  StickerBubble,
+} from './RichMessageBubbles';
 import { VoiceRecorder } from './VoiceRecorder';
 
 interface ChatPanelProps {
@@ -90,9 +104,12 @@ export function ChatPanel({
 
   const [menuMsgId, setMenuMsgId] = useState<string | null>(null);
   const [editingMsg, setEditingMsg] = useState<ChatMessage | null>(null);
+  const [showPollModal, setShowPollModal] = useState(false);
+  const [showEventModal, setShowEventModal] = useState(false);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
   const docInputRef = useRef<HTMLInputElement>(null);
   const msgInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -241,7 +258,7 @@ export function ChatPanel({
 
   const handlePickMedia = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    kind: 'image' | 'video' | 'document',
+    kind: 'image' | 'video' | 'audio' | 'document',
   ) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -253,14 +270,18 @@ export function ChatPanel({
         ? 25 * 1024 * 1024
         : kind === 'document'
           ? 20 * 1024 * 1024
-          : 12 * 1024 * 1024;
+          : kind === 'audio'
+            ? 15 * 1024 * 1024
+            : 12 * 1024 * 1024;
     if (file.size > maxBytes) {
       setComposerError(
         kind === 'video'
           ? 'Video must be smaller than 25 MB.'
           : kind === 'document'
             ? 'Document must be smaller than 20 MB.'
-            : 'Photo must be smaller than 12 MB.',
+            : kind === 'audio'
+              ? 'Audio file must be smaller than 15 MB.'
+              : 'Photo must be smaller than 12 MB.',
       );
       return;
     }
@@ -271,7 +292,7 @@ export function ChatPanel({
     try {
       const storagePath = `chat_media/${cid}/${makeRandomId(kind)}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
       const mediaUrl = await uploadChatMedia(file, kind, storagePath, setUploadPct);
-      const sizeText = kind === 'document' ? formatFileSize(file.size) : '';
+      const sizeText = kind === 'document' || kind === 'audio' ? formatFileSize(file.size) : '';
       await sendChatMessage({
         conversationId: cid,
         sender: me,
@@ -286,6 +307,68 @@ export function ChatPanel({
     } finally {
       setUploadPct(null);
       setSending(false);
+    }
+  };
+
+  const handleSendSticker = async (sticker: StickerItem) => {
+    setComposerError('');
+    try {
+      await sendChatMessage({
+        conversationId: cid,
+        sender: me,
+        type: 'sticker',
+        text: sticker.label,
+        mediaName: sticker.id,
+        members,
+      });
+    } catch (err) {
+      setComposerError(err instanceof Error ? err.message : 'Failed to send sticker.');
+    }
+  };
+
+  const handleSendGif = async (gif: GifItem) => {
+    setComposerError('');
+    try {
+      await sendChatMessage({
+        conversationId: cid,
+        sender: me,
+        type: 'gif',
+        text: gif.label,
+        mediaName: gif.id,
+        members,
+      });
+    } catch (err) {
+      setComposerError(err instanceof Error ? err.message : 'Failed to send GIF.');
+    }
+  };
+
+  const handleSendPoll = async (poll: PollPayload) => {
+    setComposerError('');
+    try {
+      await sendChatMessage({
+        conversationId: cid,
+        sender: me,
+        type: 'poll',
+        text: JSON.stringify(poll),
+        members,
+      });
+    } catch (err) {
+      setComposerError(err instanceof Error ? err.message : 'Failed to send poll.');
+    }
+  };
+
+  const handleSendEvent = async (event: EventPayload) => {
+    setComposerError('');
+    try {
+      await sendChatMessage({
+        conversationId: cid,
+        sender: me,
+        type: 'event',
+        text: JSON.stringify(event),
+        members,
+      });
+    } catch (err) {
+      setComposerError(err instanceof Error ? err.message : 'Failed to send event.');
     }
   };
 
@@ -540,6 +623,38 @@ export function ChatPanel({
                         duration={msg.mediaDuration}
                         isOwn={isOwn}
                       />
+                    ) : msg.type === 'audio' && msg.mediaUrl ? (
+                      <div className="space-y-1.5 min-w-[225px] sm:min-w-[265px]">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-1.5 min-w-0 font-medium text-[#111B21] dark:text-slate-100">
+                            <Music className="w-3.5 h-3.5 text-[#0B6E5C] dark:text-[#7CD7C3] shrink-0" />
+                            <span className="truncate">{msg.mediaName || 'Audio file'}</span>
+                          </div>
+                          <a
+                            href={msg.mediaUrl}
+                            download={msg.mediaName || 'audio'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label="Download audio"
+                            className="p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10 shrink-0"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </a>
+                        </div>
+                        <AudioBubble
+                          src={msg.mediaUrl}
+                          duration={msg.mediaDuration}
+                          isOwn={isOwn}
+                        />
+                      </div>
+                    ) : msg.type === 'sticker' ? (
+                      <StickerBubble stickerId={msg.mediaName} fallbackLabel={msg.text} />
+                    ) : msg.type === 'gif' ? (
+                      <GifBubble gifId={msg.mediaName} fallbackLabel={msg.text} />
+                    ) : msg.type === 'poll' ? (
+                      <PollBubble conversationId={cid} message={msg} me={me} />
+                    ) : msg.type === 'event' ? (
+                      <EventBubble conversationId={cid} message={msg} me={me} />
                     ) : msg.type === 'document' && msg.mediaUrl ? (
                       <div className="flex items-center gap-3 min-w-[215px] sm:min-w-[260px] py-1">
                         <div
@@ -580,9 +695,10 @@ export function ChatPanel({
                         </a>
                       </div>
                     ) : (
-                      <p className="text-[14.5px] whitespace-pre-wrap break-words leading-relaxed pr-12">
-                        {msg.text}
-                      </p>
+                      <LinkifiedText
+                        text={msg.text}
+                        className="text-[14.5px] whitespace-pre-wrap break-words leading-relaxed pr-12"
+                      />
                     )}
 
                     {/* Timestamp & Read Tick */}
@@ -729,6 +845,8 @@ export function ChatPanel({
                   <div className="absolute bottom-14 left-0 z-30">
                     <EmojiPicker
                       onSelect={handleInsertEmoji}
+                      onSelectSticker={(stk) => void handleSendSticker(stk)}
+                      onSelectGif={(gif) => void handleSendGif(gif)}
                       onClose={() => setEmojiOpen(false)}
                     />
                   </div>
@@ -744,7 +862,7 @@ export function ChatPanel({
                     setEmojiOpen(false);
                     setAttachOpen((o) => !o);
                   }}
-                  aria-label="Attach photo, video, or document"
+                  aria-label="Attach media, audio, poll, or event"
                   className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 >
                   <Paperclip className="w-5 h-5" />
@@ -753,7 +871,7 @@ export function ChatPanel({
                 {attachOpen && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute bottom-14 left-0 w-48 bg-white dark:bg-[#1E2A31] border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl py-1.5 z-30"
+                    className="absolute bottom-14 left-0 w-52 bg-white dark:bg-[#1E2A31] border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl py-1.5 z-30"
                   >
                     <button
                       type="button"
@@ -773,11 +891,42 @@ export function ChatPanel({
                     </button>
                     <button
                       type="button"
+                      onClick={() => audioInputRef.current?.click()}
+                      className="w-full px-4 py-2.5 text-sm text-left flex items-center gap-3 text-[#111B21] dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <Music className="w-4 h-4 text-[#0B6E5C] dark:text-[#7CD7C3]" />
+                      Audio
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => docInputRef.current?.click()}
                       className="w-full px-4 py-2.5 text-sm text-left flex items-center gap-3 text-[#111B21] dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                     >
                       <FileText className="w-4 h-4 text-[#0B6E5C] dark:text-[#7CD7C3]" />
                       Document
+                    </button>
+                    <div className="my-1 border-t border-slate-100 dark:border-slate-700/70" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAttachOpen(false);
+                        setShowPollModal(true);
+                      }}
+                      className="w-full px-4 py-2.5 text-sm text-left flex items-center gap-3 text-[#111B21] dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <BarChart3 className="w-4 h-4 text-[#0B6E5C] dark:text-[#7CD7C3]" />
+                      Poll
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAttachOpen(false);
+                        setShowEventModal(true);
+                      }}
+                      className="w-full px-4 py-2.5 text-sm text-left flex items-center gap-3 text-[#111B21] dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <Calendar className="w-4 h-4 text-[#0B6E5C] dark:text-[#7CD7C3]" />
+                      Event
                     </button>
                   </div>
                 )}
@@ -794,6 +943,13 @@ export function ChatPanel({
                   type="file"
                   accept="video/*"
                   onChange={(e) => handlePickMedia(e, 'video')}
+                  className="hidden"
+                />
+                <input
+                  ref={audioInputRef}
+                  type="file"
+                  accept="audio/*"
+                  onChange={(e) => handlePickMedia(e, 'audio')}
                   className="hidden"
                 />
                 <input
@@ -855,10 +1011,25 @@ export function ChatPanel({
           inboxItem={inboxItem}
           conversation={conversation}
           members={members}
+          messages={messages}
           peerProfile={peerProfile}
           contacts={contacts}
           onClose={() => setShowInfo(false)}
           onLeftGroup={onLeftGroup}
+        />
+      )}
+
+      {showPollModal && (
+        <PollCreatorModal
+          onClose={() => setShowPollModal(false)}
+          onCreate={(poll) => void handleSendPoll(poll)}
+        />
+      )}
+
+      {showEventModal && (
+        <EventCreatorModal
+          onClose={() => setShowEventModal(false)}
+          onCreate={(event) => void handleSendEvent(event)}
         />
       )}
 

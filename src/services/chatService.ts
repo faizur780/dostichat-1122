@@ -6,6 +6,7 @@ import {
   getDocs,
   increment,
   limit,
+  onSnapshot,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -26,6 +27,8 @@ import {
 import type {
   Contact,
   ConversationMember,
+  MessageResponse,
+  MessageResponseKind,
   MessageType,
   PhoneLookupResult,
   PublicProfile,
@@ -725,6 +728,49 @@ export async function loadConversationMembersOnce(
     return snap.docs.slice(0, 50).map((d) => d.data() as ConversationMember);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, `conversations/${conversationId}/members`);
+  }
+}
+
+export function subscribeMessageResponses(
+  conversationId: string,
+  messageId: string,
+  onUpdate: (responses: MessageResponse[]) => void,
+): () => void {
+  const path = `conversations/${conversationId}/messages/${messageId}/responses`;
+  return onSnapshot(
+    collection(db, 'conversations', conversationId, 'messages', messageId, 'responses'),
+    (snap) => {
+      onUpdate(snap.docs.slice(0, 100).map((d) => d.data() as MessageResponse));
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    },
+  );
+}
+
+export async function submitMessageResponse(params: {
+  conversationId: string;
+  messageId: string;
+  me: UserPrivate;
+  kind: MessageResponseKind;
+  choice: string;
+}): Promise<void> {
+  const { conversationId, messageId, me, kind, choice } = params;
+  const path = `conversations/${conversationId}/messages/${messageId}/responses/${me.uid}`;
+  try {
+    await setDoc(
+      doc(db, 'conversations', conversationId, 'messages', messageId, 'responses', me.uid),
+      {
+        uid: me.uid,
+        name: sanitizeText(me.displayName, LIMITS.DISPLAY_NAME_MAX) || 'Member',
+        photoURL: (me.photoURL || '').slice(0, LIMITS.PHOTO_URL_MAX),
+        kind,
+        choice: choice.slice(0, 24),
+        updatedAt: serverTimestamp(),
+      },
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 

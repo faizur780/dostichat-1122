@@ -1,13 +1,25 @@
 import { useRef, useState } from 'react';
-import { Camera, Check, Loader2, LogOut, Trash2, UserPlus, X } from 'lucide-react';
+import {
+  Camera,
+  Check,
+  ExternalLink,
+  Link2,
+  Loader2,
+  LogOut,
+  Trash2,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { compressAvatar } from '../lib/media';
 import { formatTimeShort, LIMITS } from '../lib/validation';
 import {
+  addContact,
   addMemberToGroup,
   removeMemberFromGroup,
   updateGroupDetails,
 } from '../services/chatService';
 import type {
+  ChatMessage,
   Contact,
   Conversation,
   ConversationMember,
@@ -16,12 +28,14 @@ import type {
   UserPrivate,
 } from '../types/chat';
 import { Avatar } from './Avatar';
+import { extractLinksFromMessages } from './RichMessageBubbles';
 
 interface ConversationInfoDrawerProps {
   me: UserPrivate;
   inboxItem: InboxItem;
   conversation: Conversation | null;
   members: ConversationMember[];
+  messages: ChatMessage[];
   peerProfile: PublicProfile | null;
   contacts: Contact[];
   onClose: () => void;
@@ -33,6 +47,7 @@ export function ConversationInfoDrawer({
   inboxItem,
   conversation,
   members,
+  messages,
   peerProfile,
   contacts,
   onClose,
@@ -41,6 +56,9 @@ export function ConversationInfoDrawer({
   const isGroup = inboxItem.type === 'group';
   const myMember = members.find((m) => m.uid === me.uid);
   const isAdmin = myMember?.role === 'admin' || inboxItem.role === 'admin';
+  const isSavedContact =
+    !isGroup && contacts.some((c) => c.contactUid === inboxItem.peerUid);
+  const sharedLinks = extractLinksFromMessages(messages);
 
   const [editingGroup, setEditingGroup] = useState(false);
   const [groupName, setGroupName] = useState(conversation?.name || inboxItem.title);
@@ -214,13 +232,45 @@ export function ConversationInfoDrawer({
 
         {/* About / Description */}
         {!isGroup ? (
-          <div className="border-t border-slate-100 dark:border-slate-800 pt-5 space-y-2">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              About
+          <div className="border-t border-slate-100 dark:border-slate-800 pt-5 space-y-3">
+            <div className="space-y-1.5">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                About
+              </div>
+              <p className="text-sm text-[#111B21] dark:text-slate-200 leading-relaxed">
+                {peerProfile?.bio || 'Available on DostiChat'}
+              </p>
             </div>
-            <p className="text-sm text-[#111B21] dark:text-slate-200 leading-relaxed">
-              {peerProfile?.bio || 'Available on DostiChat'}
-            </p>
+
+            {!isSavedContact && inboxItem.peerUid && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setBusy(true);
+                  setError('');
+                  void addContact(me.uid, {
+                    uid: inboxItem.peerUid,
+                    displayName: peerProfile?.displayName || inboxItem.title,
+                    username: peerProfile?.username || '',
+                    photoURL: peerProfile?.photoURL || inboxItem.avatarUrl,
+                    bio: peerProfile?.bio || '',
+                    isOnline: Boolean(peerProfile?.isOnline),
+                    lastSeen: peerProfile?.lastSeen || null,
+                    phoneDisplay: '',
+                  })
+                    .then(() => setNotice('Saved to your Contacts!'))
+                    .catch((err) =>
+                      setError(err instanceof Error ? err.message : 'Could not save contact.'),
+                    )
+                    .finally(() => setBusy(false));
+                }}
+                className="w-full min-h-[40px] rounded-xl bg-[#0B6E5C] hover:bg-[#09594A] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                <UserPlus className="w-4 h-4" />
+                Save to Contacts
+              </button>
+            )}
           </div>
         ) : editingGroup ? (
           <form onSubmit={handleSaveGroup} className="space-y-3 border-t border-slate-100 dark:border-slate-800 pt-5">
@@ -370,6 +420,39 @@ export function ConversationInfoDrawer({
             </button>
           </div>
         )}
+
+        {/* Shared Links */}
+        <div className="border-t border-slate-100 dark:border-slate-800 pt-5 space-y-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <Link2 className="w-3.5 h-3.5" />
+            Shared Links ({sharedLinks.length})
+          </div>
+          {sharedLinks.length === 0 ? (
+            <p className="text-xs text-slate-400">No links shared in this chat yet.</p>
+          ) : (
+            <div className="space-y-1.5">
+              {sharedLinks.map((lnk) => (
+                <a
+                  key={`${lnk.msgId}-${lnk.url}`}
+                  href={lnk.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="p-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1E2A31] hover:bg-[#E6F2EF] dark:hover:bg-[#0B6E5C]/25 flex items-center gap-2.5 transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 text-[#0B6E5C] dark:text-[#7CD7C3] shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-medium text-[#0B6E5C] dark:text-[#7CD7C3] truncate">
+                      {lnk.url}
+                    </div>
+                    <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                      Shared by {lnk.senderName}
+                    </div>
+                  </div>
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </aside>
   );

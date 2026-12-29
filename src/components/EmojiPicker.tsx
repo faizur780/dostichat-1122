@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Clock, Heart, PartyPopper, Search, Smile, ThumbsUp, Utensils, X } from 'lucide-react';
+import { Clock, Heart, PartyPopper, Search, Smile, Sticker, ThumbsUp, Utensils, X } from 'lucide-react';
+import { GIFS, STICKERS, type GifItem, type StickerItem } from '../lib/stickers';
 
 interface EmojiEntry {
   char: string;
@@ -199,10 +200,18 @@ function saveRecent(emoji: string) {
 
 interface EmojiPickerProps {
   onSelect: (emoji: string) => void;
+  onSelectSticker?: (sticker: StickerItem) => void;
+  onSelectGif?: (gif: GifItem) => void;
   onClose: () => void;
 }
 
-export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
+export function EmojiPicker({
+  onSelect,
+  onSelectSticker,
+  onSelectGif,
+  onClose,
+}: EmojiPickerProps) {
+  const [pickerMode, setPickerMode] = useState<'emoji' | 'stickers' | 'gifs'>('emoji');
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   const [activeTab, setActiveTab] = useState<string>(() =>
     readRecent().length > 0 ? 'recent' : 'smileys',
@@ -275,65 +284,158 @@ export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
         </button>
       </div>
 
-      {/* Category Tabs */}
-      {!query.trim() && (
-        <div className="px-2 py-1.5 border-b border-slate-100 dark:border-slate-700/70 flex items-center justify-between gap-0.5">
-          {recent.length > 0 && (
+      {/* Mode Switcher: Emoji | Stickers | GIFs */}
+      {(onSelectSticker || onSelectGif) && (
+        <div className="px-2 py-1.5 border-b border-slate-100 dark:border-slate-700/70 grid grid-cols-3 gap-1">
+          <button
+            type="button"
+            onClick={() => setPickerMode('emoji')}
+            className={`h-8 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+              pickerMode === 'emoji'
+                ? 'bg-[#0B6E5C] text-white'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Smile className="w-3.5 h-3.5" />
+            Emoji
+          </button>
+          {onSelectSticker && (
             <button
               type="button"
-              onClick={() => setActiveTab('recent')}
-              title="Recent"
-              aria-label="Recent emojis"
-              className={`flex-1 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-                activeTab === 'recent'
-                  ? 'bg-[#E6F2EF] dark:bg-[#0B6E5C]/35 text-[#0B6E5C] dark:text-[#7CD7C3]'
-                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+              onClick={() => setPickerMode('stickers')}
+              className={`h-8 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                pickerMode === 'stickers'
+                  ? 'bg-[#0B6E5C] text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
-              {tabIcon('recent')}
+              <Sticker className="w-3.5 h-3.5" />
+              Stickers
             </button>
           )}
-          {EMOJI_CATEGORIES.map((cat) => (
+          {onSelectGif && (
             <button
-              key={cat.id}
               type="button"
-              onClick={() => setActiveTab(cat.id)}
-              title={cat.title}
-              aria-label={cat.title}
-              className={`flex-1 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-                activeTab === cat.id
-                  ? 'bg-[#E6F2EF] dark:bg-[#0B6E5C]/35 text-[#0B6E5C] dark:text-[#7CD7C3]'
-                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+              onClick={() => setPickerMode('gifs')}
+              className={`h-8 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                pickerMode === 'gifs'
+                  ? 'bg-[#0B6E5C] text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
-              {tabIcon(cat.id)}
+              GIFs
             </button>
-          ))}
+          )}
         </div>
       )}
 
-      {/* Emoji Grid */}
-      <div className="p-2 h-56 overflow-y-auto quiet-scroll">
-        {visibleItems.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-xs text-slate-400">
-            No matching emojis
+      {pickerMode === 'stickers' && onSelectSticker ? (
+        <div className="p-2.5 h-64 overflow-y-auto quiet-scroll grid grid-cols-3 gap-2">
+          {STICKERS.filter(
+            (s) => !query.trim() || s.label.toLowerCase().includes(query.trim().toLowerCase()),
+          ).map((stk) => (
+            <button
+              key={stk.id}
+              type="button"
+              onClick={() => {
+                onSelectSticker(stk);
+                onClose();
+              }}
+              className="p-2 rounded-2xl flex flex-col items-center justify-center gap-1 text-center hover:scale-[1.04] active:scale-95 transition-transform cursor-pointer border border-black/5"
+              style={{ backgroundColor: stk.bg, color: stk.fg }}
+            >
+              <span className="text-3xl leading-none">{stk.emoji}</span>
+              <span className="text-[10px] font-bold leading-tight">{stk.label}</span>
+            </button>
+          ))}
+        </div>
+      ) : pickerMode === 'gifs' && onSelectGif ? (
+        <div className="p-2.5 h-64 overflow-y-auto quiet-scroll grid grid-cols-2 gap-2">
+          {GIFS.filter(
+            (g) => !query.trim() || g.label.toLowerCase().includes(query.trim().toLowerCase()),
+          ).map((gif) => (
+            <button
+              key={gif.id}
+              type="button"
+              onClick={() => {
+                onSelectGif(gif);
+                onClose();
+              }}
+              className={`relative h-20 rounded-xl bg-gradient-to-br ${gif.gradient} text-white flex flex-col items-center justify-center gap-1 overflow-hidden hover:scale-[1.03] active:scale-95 transition-transform cursor-pointer shadow-xs`}
+            >
+              <span className="absolute top-1 left-1.5 px-1 rounded bg-black/30 text-[8.5px] font-bold uppercase">
+                GIF
+              </span>
+              <span className={`text-2xl leading-none dc-gif-${gif.anim}`}>{gif.emoji}</span>
+              <span className="text-[10px] font-extrabold tracking-wide uppercase">
+                {gif.label}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <>
+          {/* Category Tabs */}
+          {!query.trim() && (
+            <div className="px-2 py-1.5 border-b border-slate-100 dark:border-slate-700/70 flex items-center justify-between gap-0.5">
+              {recent.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('recent')}
+                  title="Recent"
+                  aria-label="Recent emojis"
+                  className={`flex-1 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                    activeTab === 'recent'
+                      ? 'bg-[#E6F2EF] dark:bg-[#0B6E5C]/35 text-[#0B6E5C] dark:text-[#7CD7C3]'
+                      : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {tabIcon('recent')}
+                </button>
+              )}
+              {EMOJI_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setActiveTab(cat.id)}
+                  title={cat.title}
+                  aria-label={cat.title}
+                  className={`flex-1 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                    activeTab === cat.id
+                      ? 'bg-[#E6F2EF] dark:bg-[#0B6E5C]/35 text-[#0B6E5C] dark:text-[#7CD7C3]'
+                      : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {tabIcon(cat.id)}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Emoji Grid */}
+          <div className="p-2 h-56 overflow-y-auto quiet-scroll">
+            {visibleItems.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-400">
+                No matching emojis
+              </div>
+            ) : (
+              <div className="grid grid-cols-8 gap-0.5">
+                {visibleItems.map((item) => (
+                  <button
+                    key={`${activeTab}-${item.char}`}
+                    type="button"
+                    onClick={() => handlePick(item.char)}
+                    aria-label={item.label}
+                    className="w-9 h-9 rounded-lg flex items-center justify-center text-xl hover:bg-slate-100 dark:hover:bg-slate-700/70 active:scale-95 transition-transform cursor-pointer"
+                  >
+                    {item.char}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="grid grid-cols-8 gap-0.5">
-            {visibleItems.map((item) => (
-              <button
-                key={`${activeTab}-${item.char}`}
-                type="button"
-                onClick={() => handlePick(item.char)}
-                aria-label={item.label}
-                className="w-9 h-9 rounded-lg flex items-center justify-center text-xl hover:bg-slate-100 dark:hover:bg-slate-700/70 active:scale-95 transition-transform cursor-pointer"
-              >
-                {item.char}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

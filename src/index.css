@@ -127,4 +127,46 @@
   .animate-dc-bob-4 {
     animation: dc-avatar-bob 6.5s ease-in-out infinite 2.1s;
   }
+  .dc-gif-bounce {
+    animation: dc-gif-bounce 1.2s ease-in-out infinite;
+  }
+  .dc-gif-pulse {
+    animation: dc-gif-pulse 1.3s ease-in-out infinite;
+  }
+  .dc-gif-shake {
+    animation: dc-gif-shake 1.4s ease-in-out infinite;
+  }
+  .dc-gif-float {
+    animation: dc-gif-float 2.2s ease-in-out infinite;
+  }
+  .dc-gif-pop {
+    animation: dc-gif-pop 1.1s ease-in-out infinite;
+  }
 }
+
+@keyframes dc-gif-bounce {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -10px, 0) scale(1.06); }
+}
+
+@keyframes dc-gif-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.16); }
+}
+
+@keyframes dc-gif-shake {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg) scale(1.05); }
+  75% { transform: rotate(10deg) scale(1.05); }
+}
+
+@keyframes dc-gif-float {
+  0%, 100% { transform: translate3d(0, 2px, 0); }
+  50% { transform: translate3d(0, -7px, 0); }
+}
+
+@keyframes dc-gif-pop {
+  0%, 100% { transform: scale(0.95); }
+  50% { transform: scale(1.14); }
+}
+

@@ -63,6 +63,11 @@ service cloud.firestore {
       );
     }
 
+    function isFriendOf(userId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(userId)/contacts/$(request.auth.uid));
+    }
+
     // --- Validation Blueprints ---
     function isValidUserPrivate(data) {
       return data.keys().hasAll([
@@ -157,7 +162,7 @@ service cloud.firestore {
         data.avatarUrl is string && data.avatarUrl.size() <= 250000 &&
         data.peerUid is string && data.peerUid.size() <= 128 &&
         data.lastMessageText is string && data.lastMessageText.size() <= 200 &&
-        (data.lastMessageType in ['text', 'image', 'video', 'voice', 'document', 'system']) &&
+        (data.lastMessageType in ['text', 'image', 'video', 'voice', 'audio', 'document', 'sticker', 'gif', 'poll', 'event', 'system']) &&
         data.lastMessageSenderId is string && data.lastMessageSenderId.size() <= 128 &&
         data.lastMessageAt is timestamp &&
         data.unreadCount is int && data.unreadCount >= 0 && data.unreadCount <= 10000 &&
@@ -183,7 +188,7 @@ service cloud.firestore {
         data.avatarUrl is string && data.avatarUrl.size() <= 250000 &&
         isValidId(data.createdBy) &&
         data.lastMessageText is string && data.lastMessageText.size() <= 200 &&
-        (data.lastMessageType in ['text', 'image', 'video', 'voice', 'document', 'system']) &&
+        (data.lastMessageType in ['text', 'image', 'video', 'voice', 'audio', 'document', 'sticker', 'gif', 'poll', 'event', 'system']) &&
         data.lastMessageSenderId is string && data.lastMessageSenderId.size() <= 128 &&
         data.lastMessageAt is timestamp &&
         data.createdAt is timestamp &&
@@ -221,7 +226,7 @@ service cloud.firestore {
         isValidId(data.senderId) &&
         data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
         data.senderPhoto is string && data.senderPhoto.size() <= 250000 &&
-        (data.type in ['text', 'image', 'video', 'voice', 'document', 'system']) &&
+        (data.type in ['text', 'image', 'video', 'voice', 'audio', 'document', 'sticker', 'gif', 'poll', 'event', 'system']) &&
         data.text is string && data.text.size() <= 4000 &&
         data.mediaUrl is string && data.mediaUrl.size() <= 600000 &&
         data.mediaName is string && data.mediaName.size() <= 160 &&
@@ -273,6 +278,82 @@ service cloud.firestore {
         data.sdpMid is string && data.sdpMid.size() <= 64 &&
         data.sdpMLineIndex is int && data.sdpMLineIndex >= 0 && data.sdpMLineIndex <= 10 &&
         data.createdAt is timestamp;
+    }
+
+    function isValidAiMessage(data) {
+      return data.keys().hasAll([
+          'id', 'role', 'text', 'attachmentName', 'attachmentType', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'role', 'text', 'attachmentName', 'attachmentType', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        (data.role == 'user' || data.role == 'assistant') &&
+        data.text is string && data.text.size() <= 8000 &&
+        data.attachmentName is string && data.attachmentName.size() <= 160 &&
+        (data.attachmentType in ['', 'image', 'document']) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStatusUpdate(data) {
+      return data.keys().hasAll([
+          'id', 'authorId', 'authorName', 'authorPhoto', 'type',
+          'text', 'mediaUrl', 'bgColor', 'createdAt', 'expiresAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'authorId', 'authorName', 'authorPhoto', 'type',
+          'text', 'mediaUrl', 'bgColor', 'createdAt', 'expiresAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.authorId) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+        data.authorPhoto is string && data.authorPhoto.size() <= 250000 &&
+        (data.type in ['text', 'image', 'video']) &&
+        data.text is string && data.text.size() <= 500 &&
+        data.mediaUrl is string && data.mediaUrl.size() <= 600000 &&
+        data.bgColor is string && data.bgColor.matches('^#[0-9a-fA-F]{6}$') &&
+        data.createdAt is timestamp &&
+        data.expiresAt is timestamp;
+    }
+
+    function isValidStatusView(data) {
+      return data.keys().hasAll(['viewerUid', 'viewerName', 'viewerPhoto', 'viewedAt']) &&
+        data.keys().hasOnly(['viewerUid', 'viewerName', 'viewerPhoto', 'viewedAt']) &&
+        isValidId(data.viewerUid) &&
+        data.viewerName is string && data.viewerName.size() >= 1 && data.viewerName.size() <= 60 &&
+        data.viewerPhoto is string && data.viewerPhoto.size() <= 250000 &&
+        data.viewedAt is timestamp;
+    }
+
+    function isValidMessageResponse(data) {
+      return data.keys().hasAll(['uid', 'name', 'photoURL', 'kind', 'choice', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'photoURL', 'kind', 'choice', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.photoURL is string && data.photoURL.size() <= 250000 &&
+        (data.kind == 'poll_vote' || data.kind == 'event_rsvp') &&
+        data.choice is string && data.choice.size() >= 1 && data.choice.size() <= 24 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuickReply(data) {
+      return data.keys().hasAll(['id', 'shortcut', 'text', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'shortcut', 'text', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.shortcut is string && data.shortcut.size() >= 1 && data.shortcut.size() <= 24 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 600 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidToolSettings(data) {
+      return data.keys().hasAll(['greetingEnabled', 'greetingText', 'awayEnabled', 'awayText', 'updatedAt']) &&
+        data.keys().hasOnly(['greetingEnabled', 'greetingText', 'awayEnabled', 'awayText', 'updatedAt']) &&
+        data.greetingEnabled is bool &&
+        data.greetingText is string && data.greetingText.size() <= 400 &&
+        data.awayEnabled is bool &&
+        data.awayText is string && data.awayText.size() <= 400 &&
+        data.updatedAt is timestamp;
     }
 
     // --- Collection Rules ---
@@ -361,6 +442,81 @@ service cloud.firestore {
           (get(/databases/$(database)/documents/conversations/$(conversationId)).data.type == 'group' &&
             isConversationAdmin(conversationId))
         );
+      }
+
+      // Private Dosti AI Assistant Messages (Owner-Only)
+      match /aiMessages/{messageId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(messageId) && isOwner(userId);
+        allow list: if isVerifiedUser() && isOwner(userId);
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(messageId) && isOwner(userId) &&
+          isValidAiMessage(incoming()) &&
+          incoming().id == messageId &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+
+      // 24-hour WhatsApp-style Status Updates (Owner & Saved Friends Only)
+      match /statuses/{statusId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(statusId) && (
+          isOwner(userId) || isFriendOf(userId)
+        );
+        allow list: if isVerifiedUser() && isValidId(userId) && (
+          isOwner(userId) || isFriendOf(userId)
+        );
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(statusId) && isOwner(userId) &&
+          isValidStatusUpdate(incoming()) &&
+          incoming().id == statusId &&
+          incoming().authorId == userId &&
+          incoming().createdAt == request.time &&
+          incoming().expiresAt > request.time &&
+          incoming().expiresAt <= request.time + duration.value(25, 'h');
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(statusId) && isOwner(userId);
+
+        match /views/{viewerUid} {
+          allow get: if isVerifiedUser() && isValidId(userId) && isValidId(statusId) && isValidId(viewerUid) && (
+            isOwner(userId) || (viewerUid == request.auth.uid && isFriendOf(userId))
+          );
+          allow list: if isVerifiedUser() && isValidId(userId) && isValidId(statusId) && isOwner(userId);
+          allow create: if isVerifiedUser() && isValidId(userId) && isValidId(statusId) && isValidId(viewerUid) &&
+            viewerUid == request.auth.uid &&
+            isFriendOf(userId) &&
+            isValidStatusView(incoming()) &&
+            incoming().viewerUid == request.auth.uid &&
+            incoming().viewedAt == request.time;
+          allow update, delete: if false;
+        }
+      }
+
+      // Owner-only Quick Replies for Tools Hub
+      match /quickReplies/{replyId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(replyId) && isOwner(userId);
+        allow list: if isVerifiedUser() && isOwner(userId);
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(replyId) && isOwner(userId) &&
+          isValidQuickReply(incoming()) &&
+          incoming().id == replyId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(userId) && isValidId(replyId) && isOwner(userId) &&
+          isValidQuickReply(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(replyId) && isOwner(userId);
+      }
+
+      // Owner-only Messaging Tool Settings (Greeting / Away messages)
+      match /settings/{settingId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && settingId == 'messaging' && isOwner(userId);
+        allow list: if false;
+        allow create: if isVerifiedUser() && isValidId(userId) && settingId == 'messaging' && isOwner(userId) &&
+          isValidToolSettings(incoming()) &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(userId) && settingId == 'messaging' && isOwner(userId) &&
+          isValidToolSettings(incoming()) &&
+          incoming().updatedAt == request.time;
+        allow delete: if false;
       }
     }
 
@@ -520,6 +676,29 @@ service cloud.firestore {
               incoming().diff(existing()).affectedKeys().hasOnly(['deleted', 'text', 'mediaUrl', 'editedAt']))
           );
         allow delete: if false;
+
+        // Live Poll Votes & Event RSVPs (Conversation Members Only)
+        match /responses/{responderUid} {
+          allow get: if isVerifiedUser() && isValidId(conversationId) && isValidId(messageId) && isValidId(responderUid) && isMember(conversationId);
+          allow list: if isVerifiedUser() && isMember(conversationId);
+          allow create: if isVerifiedUser() && isValidId(conversationId) && isValidId(messageId) && isValidId(responderUid) &&
+            responderUid == request.auth.uid &&
+            isMember(conversationId) &&
+            isValidMessageResponse(incoming()) &&
+            incoming().uid == request.auth.uid &&
+            incoming().updatedAt == request.time;
+          allow update: if isVerifiedUser() && isValidId(conversationId) && isValidId(messageId) && isValidId(responderUid) &&
+            responderUid == request.auth.uid &&
+            isMember(conversationId) &&
+            isValidMessageResponse(incoming()) &&
+            incoming().uid == existing().uid &&
+            incoming().kind == existing().kind &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['choice', 'name', 'photoURL', 'updatedAt']);
+          allow delete: if isVerifiedUser() && isValidId(conversationId) && isValidId(messageId) && isValidId(responderUid) &&
+            responderUid == request.auth.uid &&
+            isMember(conversationId);
+        }
       }
     }
 

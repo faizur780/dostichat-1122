@@ -73,10 +73,41 @@ export function makeRandomId(prefix: string): string {
 }
 
 export function messagePreviewLabel(
-  type: 'text' | 'image' | 'video' | 'voice' | 'document' | 'system',
+  type:
+    | 'text'
+    | 'image'
+    | 'video'
+    | 'voice'
+    | 'audio'
+    | 'document'
+    | 'sticker'
+    | 'gif'
+    | 'poll'
+    | 'event'
+    | 'system',
   text: string,
 ): string {
   const cleaned = text.trim();
+  if (type === 'poll') {
+    try {
+      const parsed = JSON.parse(cleaned) as { question?: string };
+      if (parsed?.question) return `Poll: ${parsed.question}`.slice(0, LIMITS.PREVIEW_TEXT_MAX);
+    } catch {
+      // fallback below
+    }
+    return 'Poll';
+  }
+  if (type === 'event') {
+    try {
+      const parsed = JSON.parse(cleaned) as { title?: string };
+      if (parsed?.title) return `Event: ${parsed.title}`.slice(0, LIMITS.PREVIEW_TEXT_MAX);
+    } catch {
+      // fallback below
+    }
+    return 'Event';
+  }
+  if (type === 'sticker') return cleaned ? `Sticker: ${cleaned}`.slice(0, LIMITS.PREVIEW_TEXT_MAX) : 'Sticker';
+  if (type === 'gif') return cleaned ? `GIF: ${cleaned}`.slice(0, LIMITS.PREVIEW_TEXT_MAX) : 'GIF';
   if (cleaned) return cleaned.slice(0, LIMITS.PREVIEW_TEXT_MAX);
   switch (type) {
     case 'image':
@@ -85,6 +116,8 @@ export function messagePreviewLabel(
       return 'Video';
     case 'voice':
       return 'Voice message';
+    case 'audio':
+      return 'Audio';
     case 'document':
       return 'Document';
     case 'system':

@@ -76,7 +76,7 @@ export async function compressAvatar(file: File): Promise<string> {
  */
 export async function uploadChatMedia(
   fileOrBlob: File | Blob,
-  kind: 'image' | 'video' | 'voice' | 'document',
+  kind: 'image' | 'video' | 'voice' | 'audio' | 'document',
   storagePath: string,
   onProgress?: (percent: number) => void,
 ): Promise<string> {
@@ -87,9 +87,11 @@ export async function uploadChatMedia(
         fileOrBlob.type ||
         (kind === 'voice'
           ? 'audio/webm'
-          : kind === 'document'
-            ? 'application/octet-stream'
-            : undefined),
+          : kind === 'audio'
+            ? 'audio/mpeg'
+            : kind === 'document'
+              ? 'application/octet-stream'
+              : undefined),
     });
 
     await new Promise<void>((resolve, reject) => {
@@ -126,14 +128,16 @@ export async function uploadChatMedia(
       onProgress?.(100);
       return compressImageToDataUrl(fileOrBlob, 920, 0.7, LIMITS.MEDIA_URL_MAX);
     }
-    if (kind === 'voice') {
+    if (kind === 'voice' || kind === 'audio') {
       const dataUrl = await blobToDataUrl(fileOrBlob);
       if (dataUrl.length <= LIMITS.MEDIA_URL_MAX) {
         onProgress?.(100);
         return dataUrl;
       }
       throw new Error(
-        'Voice note is too large for inline backup. Enable Firebase Storage rules for longer recordings.',
+        kind === 'audio'
+          ? 'Audio file is larger than 400 KB inline limit. Enable Firebase Storage rules for larger audio files.'
+          : 'Voice note is too large for inline backup. Enable Firebase Storage rules for longer recordings.',
       );
     }
     if (kind === 'document') {

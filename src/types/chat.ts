@@ -1,6 +1,17 @@
 import type { Timestamp } from 'firebase/firestore';
 
-export type MessageType = 'text' | 'image' | 'video' | 'voice' | 'document' | 'system';
+export type MessageType =
+  | 'text'
+  | 'image'
+  | 'video'
+  | 'voice'
+  | 'audio'
+  | 'document'
+  | 'sticker'
+  | 'gif'
+  | 'poll'
+  | 'event'
+  | 'system';
 export type ConversationType = 'direct' | 'group';
 export type MemberRole = 'admin' | 'member';
 
@@ -134,4 +145,94 @@ export interface IceCandidateEntry {
   sdpMid: string;
   sdpMLineIndex: number;
   createdAt: Timestamp | null;
+}
+
+export type AiRole = 'user' | 'assistant';
+export type AiAttachmentKind = '' | 'image' | 'document';
+
+export interface AiChatMessage {
+  id: string;
+  role: AiRole;
+  text: string;
+  attachmentName: string;
+  attachmentType: AiAttachmentKind;
+  createdAt: Timestamp | null;
+}
+
+export interface AiAttachmentPayload {
+  mimeType: string;
+  data: string;
+  name: string;
+  kind: 'image' | 'document';
+}
+
+export type StatusType = 'text' | 'image' | 'video';
+
+export interface StatusUpdate {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorPhoto: string;
+  type: StatusType;
+  text: string;
+  mediaUrl: string;
+  bgColor: string;
+  createdAt: Timestamp | null;
+  expiresAt: Timestamp | null;
+}
+
+export interface StatusView {
+  viewerUid: string;
+  viewerName: string;
+  viewerPhoto: string;
+  viewedAt: Timestamp | null;
+}
+
+export interface StatusGroup {
+  authorId: string;
+  authorName: string;
+  authorPhoto: string;
+  items: StatusUpdate[];
+  latestAt: number;
+  hasUnviewed: boolean;
+}
+
+export interface PollPayload {
+  question: string;
+  options: string[];
+}
+
+export interface EventPayload {
+  title: string;
+  date: string;
+  time: string;
+  location: string;
+  description: string;
+}
+
+export type MessageResponseKind = 'poll_vote' | 'event_rsvp';
+
+export interface MessageResponse {
+  uid: string;
+  name: string;
+  photoURL: string;
+  kind: MessageResponseKind;
+  choice: string;
+  updatedAt: Timestamp | null;
+}
+
+export interface QuickReply {
+  id: string;
+  shortcut: string;
+  text: string;
+  createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
+}
+
+export interface ToolSettings {
+  greetingEnabled: boolean;
+  greetingText: string;
+  awayEnabled: boolean;
+  awayText: string;
+  updatedAt: Timestamp | null;
 }
