@@ -99,6 +99,7 @@ export interface ConversationMember {
   photoURL: string;
   joinedAt: Timestamp | null;
   updatedAt: Timestamp | null;
+  lastReadAt?: Timestamp | null;
 }
 
 export interface ChatMessage {

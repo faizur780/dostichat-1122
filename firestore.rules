@@ -200,14 +200,15 @@ service cloud.firestore {
           'uid', 'role', 'displayName', 'photoURL', 'joinedAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'uid', 'role', 'displayName', 'photoURL', 'joinedAt', 'updatedAt'
+          'uid', 'role', 'displayName', 'photoURL', 'joinedAt', 'updatedAt', 'lastReadAt'
         ]) &&
         isValidId(data.uid) &&
         (data.role == 'admin' || data.role == 'member') &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
         data.photoURL is string && data.photoURL.size() <= 250000 &&
         data.joinedAt is timestamp &&
-        data.updatedAt is timestamp;
+        data.updatedAt is timestamp &&
+        (!('lastReadAt' in data) || data.lastReadAt is timestamp);
     }
 
     function isValidMessage(data) {
@@ -608,6 +609,7 @@ service cloud.firestore {
           incoming().uid == memberUid &&
           incoming().joinedAt == request.time &&
           incoming().updatedAt == request.time &&
+          (!('lastReadAt' in incoming()) || incoming().lastReadAt == request.time) &&
           (
             // Conversation creator adding initial members atomically
             (getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.createdBy == request.auth.uid &&
@@ -623,10 +625,11 @@ service cloud.firestore {
           incoming().joinedAt == existing().joinedAt &&
           incoming().updatedAt == request.time &&
           (
-            // Member updates own display profile snapshot
+            // Member updates own display profile snapshot or read receipt timestamp
             (memberUid == request.auth.uid &&
               incoming().role == existing().role &&
-              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'lastReadAt', 'updatedAt']) &&
+              (!('lastReadAt' in incoming().diff(existing()).affectedKeys()) || incoming().lastReadAt == request.time)) ||
             // Group admin promotes/demotes role
             (get(/databases/$(database)/documents/conversations/$(conversationId)).data.type == 'group' &&
               isConversationAdmin(conversationId) &&

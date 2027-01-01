@@ -12,6 +12,7 @@ import {
   BarChart3,
   Calendar,
   Check,
+  CheckCheck,
   Download,
   FileText,
   Film,
@@ -36,6 +37,7 @@ import type { GifItem, StickerItem } from '../lib/stickers';
 import { formatTimeShort, LIMITS, makeRandomId } from '../lib/validation';
 import {
   editTextMessage,
+  markConversationMemberRead,
   markInboxRead,
   sendChatMessage,
   softDeleteMessage,
@@ -113,6 +115,7 @@ export function ChatPanel({
   const docInputRef = useRef<HTMLInputElement>(null);
   const msgInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const lastMarkedReadRef = useRef<string>('');
 
   const cid = inboxItem.conversationId;
   const isGroup = inboxItem.type === 'group';
@@ -195,12 +198,48 @@ export function ChatPanel({
     return unsub;
   }, [cid]);
 
-  // Clear unread count when viewing conversation
+  // Clear unread count & record real-time read receipt when actively viewing conversation
   useEffect(() => {
     if (inboxItem.unreadCount > 0) {
       void markInboxRead(me.uid, cid, inboxItem.unreadCount);
     }
   }, [me.uid, cid, inboxItem.unreadCount]);
+
+  useEffect(() => {
+    const syncReadReceipt = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (members.length === 0) return;
+
+      const myMember = members.find((m) => m.uid === me.uid);
+      if (!myMember) return;
+      const myLastReadMs = myMember.lastReadAt?.toMillis() ?? 0;
+
+      let latestIncomingMs = 0;
+      for (const m of messages) {
+        if (m.senderId !== me.uid && m.type !== 'system') {
+          const ts = m.createdAt?.toMillis() ?? 0;
+          if (ts > latestIncomingMs) latestIncomingMs = ts;
+        }
+      }
+
+      const needsMark =
+        inboxItem.unreadCount > 0 ||
+        (latestIncomingMs > 0 && latestIncomingMs > myLastReadMs) ||
+        myLastReadMs === 0;
+
+      if (!needsMark) return;
+      const markKey = `${cid}:${Math.max(latestIncomingMs, inboxItem.unreadCount)}`;
+      if (lastMarkedReadRef.current === markKey) return;
+      lastMarkedReadRef.current = markKey;
+      void markConversationMemberRead(cid, me.uid);
+    };
+
+    syncReadReceipt();
+    document.addEventListener('visibilitychange', syncReadReceipt);
+    return () => {
+      document.removeEventListener('visibilitychange', syncReadReceipt);
+    };
+  }, [me.uid, cid, inboxItem.unreadCount, messages, members]);
 
   // Auto-scroll to latest message
   useEffect(() => {
@@ -701,7 +740,7 @@ export function ChatPanel({
                       />
                     )}
 
-                    {/* Timestamp & Read Tick */}
+                    {/* Timestamp & WhatsApp-style Read Receipt Ticks */}
                     <div className="mt-1 flex items-center justify-end gap-1 text-[10.5px] text-slate-500 dark:text-slate-300/80 font-mono tabular-nums">
                       {msg.editedAt &&
                         msg.createdAt &&
@@ -710,7 +749,63 @@ export function ChatPanel({
                           <span>edited ·</span>
                         )}
                       <span>{timeStr}</span>
-                      {isOwn && <Check className="w-3 h-3 text-[#0B6E5C] dark:text-[#7CD7C3]" />}
+                      {isOwn && (() => {
+                        const msgMs = msg.createdAt?.toMillis() ?? null;
+                        const others = members.filter((m) => m.uid !== me.uid);
+                        const readCount =
+                          msgMs !== null
+                            ? others.filter(
+                                (m) =>
+                                  Boolean(m.lastReadAt) &&
+                                  m.lastReadAt!.toMillis() >= msgMs,
+                              ).length
+                            : 0;
+                        const allRead =
+                          others.length > 0 &&
+                          (isGroup ? readCount === others.length : readCount > 0);
+                        const someRead = isGroup && readCount > 0 && !allRead;
+
+                        if (allRead) {
+                          return (
+                            <span
+                              title="Read"
+                              aria-label="Read"
+                              className="inline-flex items-center"
+                            >
+                              <CheckCheck
+                                className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]"
+                                strokeWidth={2.4}
+                              />
+                            </span>
+                          );
+                        }
+                        if (someRead) {
+                          return (
+                            <span
+                              title={`Read by ${readCount} of ${others.length}`}
+                              aria-label={`Read by ${readCount} of ${others.length}`}
+                              className="inline-flex items-center"
+                            >
+                              <CheckCheck
+                                className="w-3.5 h-3.5 text-slate-500 dark:text-slate-300/80"
+                                strokeWidth={2.2}
+                              />
+                            </span>
+                          );
+                        }
+                        return (
+                          <span
+                            title={msgMs === null ? 'Sending' : 'Sent'}
+                            aria-label={msgMs === null ? 'Sending' : 'Sent'}
+                            className="inline-flex items-center"
+                          >
+                            <Check
+                              className="w-3.5 h-3.5 text-slate-500 dark:text-slate-300/80"
+                              strokeWidth={2.2}
+                            />
+                          </span>
+                        );
+                      })()}
                     </div>
 
                     {/* Own message actions */}

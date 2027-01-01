@@ -707,7 +707,6 @@ export async function markInboxRead(
   currentUnread: number,
 ): Promise<void> {
   if (currentUnread <= 0) return;
-  const path = `users/${userId}/inbox/${conversationId}`;
   try {
     await updateDoc(doc(db, 'users', userId, 'inbox', conversationId), {
       unreadCount: 0,
@@ -715,6 +714,23 @@ export async function markInboxRead(
     });
   } catch {
     // Non-fatal
+  }
+}
+
+export async function markConversationMemberRead(
+  conversationId: string,
+  userId: string,
+): Promise<void> {
+  try {
+    await updateDoc(
+      doc(db, 'conversations', conversationId, 'members', userId),
+      {
+        lastReadAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      },
+    );
+  } catch {
+    // Non-fatal if member doc is still initializing or rules haven't propagated yet
   }
 }
 
